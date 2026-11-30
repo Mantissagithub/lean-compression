@@ -1,0 +1,20 @@
+[project]
+name = "lean-compression"
+version = "0.1.0"
+description = "Shorten existing Lean proofs; graded by lake comparator and a heartbeat cap"
+readme = "README.md"
+requires-python = ">=3.12,<3.14"
+dependencies = [
+    "verifiers>=0.4.1.dev98,<0.5",
+]
+tags = ["lean", "theorem-proving", "proof-compression", "train"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["lean_compression"]
+
+[tool.ruff]
+line-length = 100
