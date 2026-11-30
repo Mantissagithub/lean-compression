@@ -2,7 +2,7 @@
 
 Per candidate, two files are compiled with `lake env lean` (so none of the project's lakefile options,
 like Tau Ceti's warnings-as-errors, apply):
-  main: the original proof under `count_heartbeats in`, then `#print axioms` on the theorem's full
+  main: the original proof under `#count_heartbeats in`, then `#print axioms` on the theorem's full
         name. It must compile, name the theorem right and use only the standard axioms; its heartbeat
         count is the budget the model's proof is capped against.
   auto: the statement closed by plain automation on a small budget. A theorem it closes has nothing
@@ -32,6 +32,7 @@ AUTO_HEARTBEATS = 400_000
 HEARTBEATS = re.compile(r"Used (\d+) heartbeats")
 AXIOMS = re.compile(r"depends on axioms: \[([^\]]*)\]")
 NO_AXIOMS = "does not depend on any axioms"
+PARSE_ERROR = re.compile(r"error: unexpected (?:token|identifier)")
 
 RUN = """\
 cd /root/project
@@ -87,7 +88,7 @@ def sandbox(image: str) -> str:
     return sandbox_id
 
 
-def judge(c: dict, main_out: str, main_code: int, auto_code: int) -> dict:
+def judge(c: dict, main_out: str, main_code: int, auto_out: str, auto_code: int) -> dict:
     axioms_line = AXIOMS.search(main_out)
     axioms = (
         {a.strip() for a in axioms_line.group(1).split(",")}
@@ -108,6 +109,9 @@ def judge(c: dict, main_out: str, main_code: int, auto_code: int) -> dict:
         reason = "no heartbeat count"
     elif auto_code == 0:
         reason = "automation closes it"
+    elif PARSE_ERROR.search(auto_out):
+        # the automation file itself is broken, so it says nothing about the theorem
+        reason = "automation file does not parse"
     errors = [line for line in main_out.splitlines() if "error" in line][:3]
     return {
         "reason": reason,
@@ -196,7 +200,11 @@ def main() -> None:
                 return (work / "out" / f"c{i:03d}_{kind}.{ext}").read_text()
 
             verdict = judge(
-                c, read("main", "out"), int(read("main", "code")), int(read("auto", "code"))
+                c,
+                read("main", "out"),
+                int(read("main", "code")),
+                read("auto", "out"),
+                int(read("auto", "code")),
             )
             print(
                 f"{c['theorem'][:70]:70s} {verdict['heartbeats']!s:>8} "

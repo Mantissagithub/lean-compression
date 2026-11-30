@@ -23,3 +23,19 @@ uv run images/build.py --repo https://github.com/TauCetiProject/TauCeti \
 ```
 
 Add `--dry-run` to print the Dockerfile without building.
+
+## Tasks
+
+`lean_compression/tasks.jsonl` holds 50 theorems from Tau Ceti at `75c8aed`, made in two steps:
+
+```bash
+uv run generator/select.py --rev 75c8aed5fea63047615a25a9763fd5b68a86e891 > candidates.jsonl
+uv run images/build.py --repo https://github.com/TauCetiProject/TauCeti \
+  --rev 75c8aed5fea63047615a25a9763fd5b68a86e891 --module <each candidate's module> ...
+uv run generator/measure.py candidates.jsonl \
+  --image prime/pradheep/lean-compression:tauceti-75c8aed5fe-bc9a037b4d > lean_compression/tasks.jsonl
+```
+
+`select.py` takes one tactic proof of 10 to 80 lines per file. `measure.py` compiles each in a
+sandbox, records its heartbeats with `#count_heartbeats in`, and drops any that don't compile, use
+non-standard axioms, or close by plain automation (`grind`, `simp_all`, `aesop`).

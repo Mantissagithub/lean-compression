@@ -64,7 +64,7 @@ def _prompt(task: dict, heartbeat_factor: float) -> str:
         "statement must stay exactly as it is, and everything after it counts as your proof. The "
         f"proof must compile against the project in `{PROJECT}` (`cd {PROJECT} && lake env lean "
         f"{WORKSPACE}/{TASK_FILE}`), use no axioms beyond `propext`, `Quot.sound` and "
-        f"`Classical.choice`, and use at most {cap} heartbeats, as `count_heartbeats in` reports "
+        f"`Classical.choice`, and use at most {cap} heartbeats, as `#count_heartbeats in` reports "
         f"them (the original uses {task['heartbeats']}). There is no internet.\n\n"
         "Your score is 1 - (your proof's length / the original proof's length), with lengths "
         "counted after removing comments and collapsing whitespace, and never below 0. A proof that "

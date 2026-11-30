@@ -79,13 +79,46 @@ def scope_names(lines: list[str]) -> list[str]:
     return [name for name in stack if name]
 
 
+def declaration_start(lines: list[str], i: int) -> int:
+    """the first line of the declaration at line i, with what attaches to it: its docstring,
+    attributes (one line or several), `--` comments and `set_option`/`omit`/`include ... in`
+    lines. a command put before the theorem has to go above all of them (a docstring must sit
+    right on its declaration)."""
+    start = i
+    while start > 0:
+        above = lines[start - 1].rstrip()
+        if above.startswith(("@[", "--")) or re.match(
+            r"(?:set_option|omit|include)\s.*\sin$", above
+        ):
+            start -= 1
+        elif above.endswith("-/"):
+            # the docstring's last line: back to its `/--` (a docstring may hold blank lines)
+            first = start - 1
+            while first >= 0 and not lines[first].lstrip().startswith("/-"):
+                first -= 1
+            if first < 0 or not lines[first].lstrip().startswith("/--"):
+                return start
+            start = first
+        elif above.endswith("]"):
+            # an attribute's last line: back to its `@[` (an attribute holds no blank line)
+            first = start - 1
+            while first >= 0 and lines[first].strip() and not lines[first].startswith("@["):
+                first -= 1
+            if first < 0 or not lines[first].startswith("@["):
+                return start
+            start = first
+        else:
+            return start
+    return start
+
+
 def candidates(path: str, text: str) -> list[dict]:
     lines = text.splitlines()
     found = []
     for i, line in enumerate(lines):
         if not (m := DECL.match(line)):
             continue
-        start = i - 1 if i > 0 and lines[i - 1].startswith("@[") else i
+        start = declaration_start(lines, i)
         end = i + 1
         while end < len(lines) and (not lines[end].strip() or lines[end][0].isspace()):
             end += 1

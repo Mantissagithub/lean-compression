@@ -25,10 +25,10 @@ def with_import(prefix: str, module: str) -> str:
 
 
 def heartbeats_file(prefix: str, statement: str, proof: str, theorem: str) -> str:
-    """the theorem under `count_heartbeats in`, then `#print axioms` on its full name."""
+    """the theorem under `#count_heartbeats in`, then `#print axioms` on its full name."""
     return (
         with_import(prefix, COUNT_HEARTBEATS)
-        + "count_heartbeats in\n"
+        + "#count_heartbeats in\n"
         + statement
         + ":="
         + proof
