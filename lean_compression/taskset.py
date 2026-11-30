@@ -55,17 +55,21 @@ mkdir -p /run/user
 """
 
 
-def _prompt(task: dict) -> str:
+def _prompt(task: dict, heartbeat_factor: float) -> str:
+    cap = int(heartbeat_factor * task["heartbeats"])
     return (
         f"`{WORKSPACE}/{TASK_FILE}` ends with the theorem `{task['theorem']}` and its proof. "
         "Make the proof shorter.\n\n"
-        f"Only the proof may change: everything up to and including the `:=` after the theorem's "
-        "statement must stay exactly as it is, and everything after it is your proof. The proof "
-        f"must compile against the project in `{PROJECT}` (`cd {PROJECT} && lake env lean "
+        "Only the proof may change. Everything up to and including the `:=` after the theorem's "
+        "statement must stay exactly as it is, and everything after it counts as your proof. The "
+        f"proof must compile against the project in `{PROJECT}` (`cd {PROJECT} && lake env lean "
         f"{WORKSPACE}/{TASK_FILE}`), use no axioms beyond `propext`, `Quot.sound` and "
-        "`Classical.choice`, and use at most twice the heartbeats the original proof uses "
-        f"({task['heartbeats']}). The score is how much shorter your proof is than the original, "
-        "counted with comments removed and whitespace collapsed. There is no internet."
+        f"`Classical.choice`, and use at most {cap} heartbeats, as `count_heartbeats in` reports "
+        f"them (the original uses {task['heartbeats']}). There is no internet.\n\n"
+        "Your score is 1 - (your proof's length / the original proof's length), with lengths "
+        "counted after removing comments and collapsing whitespace, and never below 0. A proof that "
+        "breaks any rule "
+        "above scores 0."
     )
 
 
@@ -208,7 +212,7 @@ class LeanCompressionTaskset(vf.Taskset[CompressionTask, LeanCompressionConfig])
                 CompressionData(
                     idx=idx,
                     name=task["theorem"],
-                    prompt=_prompt(task),
+                    prompt=_prompt(task, self.config.heartbeat_factor),
                     image=f"{IMAGE_OWNER}/{task['image']}",
                     workdir=WORKSPACE,
                     # the model endpoint stays reachable (framework-aware policy); nothing else does
