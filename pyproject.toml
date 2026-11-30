@@ -5,7 +5,7 @@ description = "Shorten existing Lean proofs; graded by lake comparator and a hea
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
 dependencies = [
-    "verifiers>=0.4.1.dev98,<0.5",
+    "verifiers>=0.4.1,<0.5",
 ]
 tags = ["lean", "theorem-proving", "proof-compression", "train"]
 
