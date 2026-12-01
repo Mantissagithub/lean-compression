@@ -34,6 +34,7 @@ IMAGE_OWNER = "prime/pradheep"
 WORKSPACE = "/workspace"
 TASK_FILE = "Task.lean"
 PROJECT = "/root/project"
+DOCS = "/root/docs"
 LAKE = "/root/.elan/bin/lake"
 # a submission this large is not a shortened proof; it scores 0 unread
 MAX_FILE_BYTES = 4_000_000
@@ -65,7 +66,8 @@ def _prompt(task: dict, heartbeat_factor: float) -> str:
         f"proof must compile against the project in `{PROJECT}` (`cd {PROJECT} && lake env lean "
         f"{WORKSPACE}/{TASK_FILE}`), use no axioms beyond `propext`, `Quot.sound` and "
         f"`Classical.choice`, and use at most {cap} heartbeats, as `#count_heartbeats in` reports "
-        f"them (the original uses {task['heartbeats']}). There is no internet.\n\n"
+        f"them (the original uses {task['heartbeats']}). There is no internet; Lean documentation is in "
+        f"`{DOCS}` (see its README.txt).\n\n"
         "Your score is 1 - (your proof's length / the original proof's length), with lengths "
         "counted after removing comments and collapsing whitespace, and never below 0. A proof that "
         "breaks any rule "

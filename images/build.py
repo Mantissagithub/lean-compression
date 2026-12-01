@@ -4,6 +4,11 @@ The image holds the project's checkout in /root/project with its toolchain, its 
 given modules built, plus bubblewrap, which `lake comparator` (Lean >= 4.35) sandboxes the solution
 with. The original proofs go to the model anyway, so the project's sources stay in the image.
 
+It also holds documentation in /root/docs, since the sandbox has no internet: the Lean language
+reference at the image's own Lean version, Theorem Proving in Lean 4 and Mathematics in Lean (the
+guide to using Mathlib), at pinned commits. Mathlib's and the project's sources, with every
+docstring, are in the checkout.
+
 A big project (Tau Ceti is 51k files) can't be built whole, so only the given modules, and what they
 import, are built. For Tau Ceti they are downloaded from its public cache rather than compiled.
 
@@ -17,9 +22,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import tempfile
 import time
+import urllib.request
 from pathlib import Path
 
 IMAGE_NAME = "lean-compression"
@@ -29,6 +36,28 @@ BASE_IMAGE = "ubuntu:24.04@sha256:fe81560990fae86dc4743202b2cb4d3df98d0bcf949173
 # elan's release binary, checked against its sha256 rather than piping a script from master
 ELAN_URL = "https://github.com/leanprover/elan/releases/download/v4.2.4/elan-x86_64-unknown-linux-gnu.tar.gz"
 ELAN_SHA256 = "42b94d4244e8353142c456ec0e4ca6528fd898a6c604d4059f494e706e431f63"
+
+# the books have no per-version tags, so they are pinned to one commit; the reference manual is tagged
+# per lean release and is taken at the commit of the image's own toolchain version tag
+TPIL_REPO, TPIL_COMMIT = (
+    "https://github.com/leanprover/theorem_proving_in_lean4",
+    "4e28129fdd58037f8f5857548d5e99fe4fb0cc57",
+)
+MIL_REPO, MIL_COMMIT = (
+    "https://github.com/leanprover-community/mathematics_in_lean",
+    "dd6d752fedb14082f557913c2dccb2d4851e5173",
+)
+REFERENCE_REPO = "https://github.com/leanprover/reference-manual"
+
+DOCS_README = """\
+Lean documentation (sources; the prose lives in the .lean / .md files):
+  lean-reference/             the Lean language reference, at this image's Lean version ({version})
+  theorem-proving-in-lean4/   Theorem Proving in Lean 4
+  mathematics-in-lean/        Mathematics in Lean (worked Mathlib examples)
+Mathlib's sources, with every definition's and lemma's docstring: /root/project/.lake/packages/mathlib
+The project's sources: /root/project. Lean core: the toolchain under /root/.elan/toolchains.
+Search with rg (ripgrep) or grep.
+"""
 
 # the toolchain check fails the build on a project older than `lake comparator`
 DOCKERFILE = """\
@@ -46,6 +75,16 @@ RUN git init -q . && git remote add origin {repo} && git fetch -q --depth 1 orig
 RUN lake comparator --help > /dev/null
 RUN lake exe cache get
 {project_cache}RUN lake build {modules}
+WORKDIR /root/docs
+RUN git init -q lean-reference && cd lean-reference && git fetch -q --depth 1 {reference_repo} \\
+    {reference_commit} && git checkout -q FETCH_HEAD && rm -rf .git
+RUN git init -q theorem-proving-in-lean4 && cd theorem-proving-in-lean4 \\
+    && git fetch -q --depth 1 {tpil_repo} {tpil_commit} && git checkout -q FETCH_HEAD && rm -rf .git
+RUN git init -q mathematics-in-lean && cd mathematics-in-lean \\
+    && git fetch -q --depth 1 {mil_repo} {mil_commit} && git checkout -q FETCH_HEAD && rm -rf .git
+COPY README.txt /root/docs/README.txt
+RUN test -d lean-reference && test -d theorem-proving-in-lean4 && test -d mathematics-in-lean
+WORKDIR /root/project
 """
 
 # tau ceti's outputs live in its own public lake cache. as the root package here, lake fetches them
@@ -69,13 +108,39 @@ RUN for attempt in 1 2 3; do lake cache get --service tauceti-public --repo TauC
 """
 
 
-def image_tag(repo: str, rev: str, modules: list[str]) -> str:
+def image_tag(repo: str, rev: str, text: str) -> str:
+    """named for the project and commit, hashed over the whole Dockerfile: any change to what goes
+    in the image (modules, docs, tools) is a new tag, never a stale image under an old one."""
     name = repo.rstrip("/").removesuffix(".git").rsplit("/", 1)[-1].lower()
-    built = hashlib.sha256(",".join(sorted(modules)).encode()).hexdigest()[:10]
-    return f"{name}-{rev[:10]}-{built}"
+    return f"{name}-{rev[:10]}-{hashlib.sha256(text.encode()).hexdigest()[:10]}"
 
 
-def dockerfile(repo: str, rev: str, modules: list[str]) -> str:
+def lean_version(repo: str, rev: str) -> str:
+    """the project's lean version at this commit (v4.37.0-rc1), from its lean-toolchain."""
+    path = repo.rstrip("/").removesuffix(".git").removeprefix("https://github.com/")
+    url = f"https://raw.githubusercontent.com/{path}/{rev}/lean-toolchain"
+    with urllib.request.urlopen(url, timeout=30) as response:
+        return response.read().decode().strip().split(":")[-1]
+
+
+def reference_commit(version: str) -> str:
+    """the commit the reference manual's tag for this lean version points at. a patch release
+    (v4.34.1) the manual never tagged reads the manual of its minor version (v4.34.0)."""
+    candidates = [version]
+    if patch := re.fullmatch(r"(v\d+\.\d+)\.[1-9]\d*", version):
+        candidates.append(f"{patch.group(1)}.0")
+    listing = subprocess.run(
+        ["git", "ls-remote", "--tags", REFERENCE_REPO], check=True, capture_output=True, text=True
+    ).stdout
+    refs = dict(reversed(line.split("\t")) for line in listing.splitlines())
+    for tag in candidates:
+        # an annotated tag's own sha is the tag object; the peeled ^{} entry is the commit
+        if commit := refs.get(f"refs/tags/{tag}^{{}}") or refs.get(f"refs/tags/{tag}"):
+            return commit
+    raise SystemExit(f"reference manual has no tag {' or '.join(candidates)}")
+
+
+def dockerfile(repo: str, rev: str, modules: list[str], reference: str) -> str:
     project_cache = ""
     if repo.rstrip("/").removesuffix(".git").endswith("TauCetiProject/TauCeti"):
         project_cache = TAUCETI_DOCKERFILE.format(rev=rev)
@@ -87,6 +152,12 @@ def dockerfile(repo: str, rev: str, modules: list[str]) -> str:
         rev=rev,
         project_cache=project_cache,
         modules=" ".join(modules),
+        reference_repo=REFERENCE_REPO,
+        reference_commit=reference,
+        tpil_repo=TPIL_REPO,
+        tpil_commit=TPIL_COMMIT,
+        mil_repo=MIL_REPO,
+        mil_commit=MIL_COMMIT,
     )
 
 
@@ -118,8 +189,9 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    tag = image_tag(args.repo, args.rev, args.modules)
-    text = dockerfile(args.repo, args.rev, args.modules)
+    version = lean_version(args.repo, args.rev)
+    text = dockerfile(args.repo, args.rev, args.modules, reference_commit(version))
+    tag = image_tag(args.repo, args.rev, text)
     if args.dry_run:
         print(f"{IMAGE_NAME}:{tag}\n\n{text}")
         return
@@ -132,6 +204,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as context:
         (Path(context) / "Dockerfile").write_text(text)
         (Path(context) / "tauceti-cache.toml").write_text(TAUCETI_CACHE)
+        (Path(context) / "README.txt").write_text(DOCS_README.format(version=version))
         subprocess.run(
             [
                 "prime",
