@@ -79,6 +79,18 @@ def scope_names(lines: list[str]) -> list[str]:
     return [name for name in stack if name]
 
 
+def in_comment(lines: list[str]) -> list[bool]:
+    """for each line, whether it starts inside a `/- ... -/` comment or docstring (a docstring line
+    can begin with the word `theorem`)."""
+    inside = []
+    depth = 0
+    for line in lines:
+        inside.append(depth > 0)
+        depth += line.count("/-") - line.count("-/")
+        depth = max(depth, 0)
+    return inside
+
+
 def declaration_start(lines: list[str], i: int) -> int:
     """the first line of the declaration at line i, with what attaches to it: its docstring,
     attributes (one line or several), `--` comments and `set_option`/`omit`/`include ... in`
@@ -114,9 +126,10 @@ def declaration_start(lines: list[str], i: int) -> int:
 
 def candidates(path: str, text: str) -> list[dict]:
     lines = text.splitlines()
+    commented = in_comment(lines)
     found = []
     for i, line in enumerate(lines):
-        if not (m := DECL.match(line)):
+        if commented[i] or not (m := DECL.match(line)):
             continue
         start = declaration_start(lines, i)
         end = i + 1

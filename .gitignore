@@ -2,3 +2,4 @@ __pycache__/
 .venv/
 *.egg-info/
 .lake/
+hf/README.md

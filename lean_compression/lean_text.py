@@ -34,3 +34,33 @@ def heartbeats_file(prefix: str, statement: str, proof: str, theorem: str) -> st
         + proof
         + f"\n\n#print axioms {theorem}\n"
     )
+
+
+def _after_imports(text: str, insert: str) -> str:
+    lines = text.splitlines(keepends=True)
+    last = max(
+        i for i, line in enumerate(lines) if re.match(r"(?:public\s+)?(?:meta\s+)?import\s", line)
+    )
+    return "".join(lines[: last + 1] + [insert] + lines[last + 1 :])
+
+
+_HEARTBEAT_MARK = '#eval show IO Unit from do IO.println s!"HB_{} {{← IO.getNumHeartbeats}}"\n'
+
+# after the file: every public theorem it declares, with the axioms it depends on
+_PUBLIC_PROBE = """
+open Lean Elab Command in
+#eval show CommandElabM Unit from do
+  for (name, info) in (← getEnv).constants.map₂.toList do
+    if info matches .thmInfo _ && !isPrivateName name && !name.isInternalDetail then
+      let axioms ← liftCoreM <| collectAxioms name
+      IO.println s!"PUBLIC_THM {name} AXIOMS {axioms.toList}"
+"""
+
+
+def whole_file_probe(text: str) -> str:
+    """the file with its whole heartbeat count (synchronous elaboration, so proofs on other threads
+    don't go uncounted; HB_START after the imports, HB_END at the end), then its public theorems."""
+    marked = _after_imports(
+        text, "\nset_option Elab.async false\n" + _HEARTBEAT_MARK.format("START")
+    )
+    return marked + "\n" + _HEARTBEAT_MARK.format("END") + _PUBLIC_PROBE

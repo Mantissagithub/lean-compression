@@ -1,5 +1,7 @@
 # lean-compression
 
+[![Hugging Face dataset](https://img.shields.io/badge/Hugging%20Face-lean--compression--tauceti-FFD21E?logo=huggingface&logoColor=000)](https://huggingface.co/datasets/Pradheep1647/lean-compression-tauceti)
+
 An RL environment where a model gets a Lean theorem with its existing proof and has to make the proof
 shorter.
 
@@ -39,3 +41,22 @@ uv run generator/measure.py candidates.jsonl \
 `select.py` takes one tactic proof of 10 to 80 lines per file. `measure.py` compiles each in a
 sandbox, records its heartbeats with `#count_heartbeats in`, and drops any that don't compile, use
 non-standard axioms, or close by plain automation (`grind`, `simp_all`, `aesop`).
+
+## Whole-file dataset
+
+[![Hugging Face dataset](https://img.shields.io/badge/Hugging%20Face-lean--compression--tauceti-FFD21E?logo=huggingface&logoColor=000)](https://huggingface.co/datasets/Pradheep1647/lean-compression-tauceti)
+
+The harder version of the task gives the model a whole file to shorten.
+[`Pradheep1647/lean-compression-tauceti`](https://huggingface.co/datasets/Pradheep1647/lean-compression-tauceti)
+holds 52 Tau Ceti files (599 public theorems), each cut into frozen text (definitions, imports,
+each public theorem's docstring, attributes and statement) and free text (proofs, and private
+theorems, which may be merged or deleted), with the file's heartbeat count. Its dataset card is
+`hf/README.md`, kept out of git and uploaded to the dataset repo. Made with:
+
+```bash
+uv run generator/select_files.py --rev 75c8aed5fea63047615a25a9763fd5b68a86e891 --paths paths.json > files.jsonl
+uv run generator/measure_files.py files.jsonl \
+  --image prime/pradheep/lean-compression:tauceti-75c8aed5fe-bc9a037b4d > file_tasks.jsonl
+```
+
+The whole-file grader is in progress.
