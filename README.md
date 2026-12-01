@@ -30,8 +30,9 @@ When the model finishes, its `/workspace/Task.lean` is graded in a second sandbo
 the same image. Each check below scores 0 if it fails, and the cheap checks run first.
 
 1. **Frozen text is intact.** For one theorem, the file must start with the original text up to the
-   theorem's `:=`. For a whole file, every frozen piece must appear unchanged and in order, and the
-   file must not mention `Elab.async`.
+   theorem's `:=`. For a whole file, every frozen piece must appear unchanged and in order, the
+   file must not mention `Elab.async`, and the text between frozen pieces may start only `private`
+   theorems, `attribute [local ...]` lines and comments.
 2. **It compiles**, and every graded theorem uses only `propext`, `Quot.sound` and
    `Classical.choice`.
 3. **It stays within twice the original's heartbeats.** One theorem is counted with
@@ -53,7 +54,9 @@ does exactly. No LLM judge sits in the reward, so a model cannot argue its way t
 **Why freeze definitions and attributes in whole files.** A statement means what its definitions
 say. If a definition could change, a hard theorem could become easy while its text stays identical.
 Attributes such as `@[simp]` change how other files use a theorem, and Comparator does not check
-them. A `private` theorem is invisible outside its file, so the model may delete or merge it.
+them. A `private` theorem is invisible outside its file, so the model may delete or merge it. For
+the same reason, new text between declarations may only add private theorems: a new public theorem,
+instance or global attribute would change what other files see.
 
 **Why a heartbeat cap.** Length alone rewards a one-line `grind` that runs for a minute, and Mathlib
 reviewers reject golfs that slow the build. Heartbeats count Lean's work deterministically, so the

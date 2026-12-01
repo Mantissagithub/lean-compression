@@ -24,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from lean_compression.lean_text import free_length, normalized_length  # noqa: E402
+from lean_compression.lean_text import free_length, in_comment, normalized_length  # noqa: E402
 
 # the theorem-level helpers live in select.py (loaded by path: `select` is a stdlib module name)
 _spec = importlib.util.spec_from_file_location("theorem_select", ROOT / "generator" / "select.py")
@@ -76,7 +76,7 @@ def cut(text: str) -> dict | None:
         return None
     pieces: list[tuple[str, str]] = []  # (kind, text), kind "frozen" or "free"
     public: list[str] = []
-    commented = theorem_select.in_comment(lines)
+    commented = in_comment(lines)
     cursor = 0
     for i, line in enumerate(lines):
         if i < cursor or commented[i] or not DECLARATION.match(line):

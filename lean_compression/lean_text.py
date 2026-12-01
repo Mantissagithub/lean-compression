@@ -81,3 +81,40 @@ def free_pieces(text: str, frozen: list[str]) -> list[str] | None:
 def free_length(text: str, frozen: list[str]) -> int | None:
     pieces = free_pieces(text, frozen)
     return None if pieces is None else sum(normalized_length(p) for p in pieces)
+
+
+def in_comment(lines: list[str]) -> list[bool]:
+    """for each line, whether it starts inside a `/- ... -/` comment or docstring (a docstring line
+    can begin with the word `theorem`)."""
+    inside = []
+    depth = 0
+    for line in lines:
+        inside.append(depth > 0)
+        depth = max(depth + line.count("/-") - line.count("-/"), 0)
+    return inside
+
+
+# what may start a new top-level line in free text: a private theorem (with its attributes,
+# docstring and `... in` lines), a local attribute, or a comment. anything else (a public theorem, a
+# definition, a global attribute, an instance) would change how other files see this one
+FREE_COMMAND = re.compile(
+    r"(?:@\[[^\]]*\]\s*)*(?:(?:protected|nonrec|noncomputable)\s+)*private\s+(?:theorem|lemma)\b"
+    r"|(?:set_option|omit|include)\s.*\sin\s*$"
+    r"|attribute\s+\[local\b"
+    r"|@\[|/-|--"
+)
+
+
+def free_commands_ok(text: str, frozen: list[str]) -> bool:
+    """whether every top-level line the free text starts is one `FREE_COMMAND` allows."""
+    pieces = free_pieces(text, frozen)
+    if pieces is None:
+        return False
+    for piece in pieces:
+        # a piece's first line continues the frozen text before it (a proof after `:=`)
+        lines = piece.split("\n")[1:]
+        commented = in_comment(lines)
+        for line, inside in zip(lines, commented):
+            if line and not line[0].isspace() and not inside and not FREE_COMMAND.match(line):
+                return False
+    return True

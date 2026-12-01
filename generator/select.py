@@ -23,7 +23,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from lean_compression.lean_text import normalized_length, strip_comments  # noqa: E402
+from lean_compression.lean_text import in_comment, normalized_length, strip_comments  # noqa: E402
 
 REPO = "TauCetiProject/TauCeti"
 MIN_LINES, MAX_LINES = 10, 80
@@ -77,18 +77,6 @@ def scope_names(lines: list[str]) -> list[str]:
             closing = m.group(1).split(".") if m.group(1) else [""]
             del stack[len(stack) - len(closing) :]
     return [name for name in stack if name]
-
-
-def in_comment(lines: list[str]) -> list[bool]:
-    """for each line, whether it starts inside a `/- ... -/` comment or docstring (a docstring line
-    can begin with the word `theorem`)."""
-    inside = []
-    depth = 0
-    for line in lines:
-        inside.append(depth > 0)
-        depth += line.count("/-") - line.count("-/")
-        depth = max(depth, 0)
-    return inside
 
 
 def declaration_start(lines: list[str], i: int) -> int:

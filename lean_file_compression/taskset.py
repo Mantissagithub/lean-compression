@@ -6,8 +6,9 @@ booted from the task's image with whatever tools its harness brings; its `Task.l
 in a second sandbox booted fresh from the same image.
 
 Grading, in order, each failure scoring 0:
-  1. the file doesn't mention `Elab.async` (the heartbeat count needs synchronous elaboration), and
-     its frozen pieces all appear, unchanged and in order
+  1. the file doesn't mention `Elab.async` (the heartbeat count needs synchronous elaboration), its
+     frozen pieces all appear, unchanged and in order, and the text between them starts no new
+     top-level command but a private theorem, a local attribute or a comment
   2. it compiles, every public theorem is still public and uses only the standard axioms, and the
      whole file uses at most `heartbeat_factor` times the original's heartbeats (`heartbeats.sh`,
      the script the model has, does this compile and count)
@@ -27,7 +28,7 @@ import verifiers.v1 as vf
 from datasets import load_dataset
 from verifiers.v1.runtimes import Runtime, provision_runtime
 
-from lean_compression.lean_text import free_length
+from lean_compression.lean_text import free_commands_ok, free_length
 from lean_compression.taskset import (
     COMPARATOR_SETUP,
     DOCS,
@@ -42,7 +43,7 @@ from lean_compression.taskset import (
 
 DATASET_ID = "Pradheep1647/lean-compression-tauceti"
 # pinned so a run always grades the same files; bump this in the same change as any dataset edit
-DATASET_REVISION = "c399e69b5e20d104a94ea10ee93e6bf024258660"
+DATASET_REVISION = "b0b61daa65f534e8c9ed6279f24e8f960d68bf7f"
 
 HEARTBEATS_SCRIPT = (Path(__file__).parent / "heartbeats.sh").read_text()
 SCRIPT = "heartbeats.sh"
@@ -58,7 +59,9 @@ def _prompt(row: dict, heartbeat_factor: float) -> str:
     theorems = "\n".join(f"- `{name}`" for name in row["public_theorems"])
     return (
         f"`{WORKSPACE}/{TASK_FILE}` is a file from a Lean library. Make it shorter.\n\n"
-        "You may rewrite any proof, and add, merge or delete `private` theorems. These must stay "
+        "You may rewrite any proof, and add, merge or delete `private` theorems. Between "
+        "declarations you may add only `private` theorems, `attribute [local ...]` lines and "
+        "comments. These must stay "
         "exactly as they are, in the same order: everything that is not a theorem (imports, "
         "`open`, `variable`, namespaces, definitions, structures, classes, instances, notation), "
         "and for each theorem listed below, its docstring, attributes and statement up to and "
@@ -106,6 +109,8 @@ class FileCompressionTask(vf.Task[FileCompressionData, vf.State]):
         new_length = free_length(submitted, data.frozen)
         if new_length is None:
             return 0.0, {"stage": "frozen_changed"}
+        if not free_commands_ok(submitted, data.frozen):
+            return 0.0, {"stage": "free_command"}
 
         await box.run(["mkdir", "-p", GRADE_DIR], {})
         await box.write(f"{GRADE_DIR}/{TASK_FILE}", submitted.encode())
