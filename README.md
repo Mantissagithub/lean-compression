@@ -24,6 +24,20 @@ The model works in a Prime sandbox with its own harness's tools and no internet.
 the project checkout in `/root/project` and Lean documentation in `/root/docs`. The taskset adds no
 tools of its own.
 
+## Run training
+
+Pass `--taskset.paranoid false` in training runs. Comparator then checks proofs with Lean's kernel
+only, instead of with Lean's kernel, nanoda, lean4lean, con-leche and con-ron. Keep the default
+(`true`) for evals, where one wrong accept costs more than the time.
+
+| one grade | Lean's kernel only | `--paranoid` |
+|---|---|---|
+| one theorem (`IsOpen.isFilledIn_closedBall_sdiff_thickening`) | 92 s | 176 s |
+| whole file (`RotationNumber`, 102 lines) | 255 s | 371 s |
+
+Most of the remaining time is compiling the file and Comparator building the challenge and the
+solution. The default stays `true`: a missed flag then costs time in training, not trust in an eval.
+
 ## How a submission is graded
 
 When the model finishes, its `/workspace/Task.lean` is graded in a second sandbox, booted fresh from

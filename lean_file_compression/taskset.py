@@ -200,7 +200,8 @@ class FileCompressionTask(vf.Task[FileCompressionData, vf.State]):
 class LeanFileCompressionConfig(vf.TasksetConfig):
     # a candidate file may use this many times the original's heartbeats
     heartbeat_factor: float = 2.0
-    # every bundled kernel, not only lean's; off for faster training rollouts
+    # true: nanoda, lean4lean, con-leche and con-ron check the proofs too, not only lean's kernel.
+    # keep it on for evals; training runs pass --taskset.paranoid false (see the readme)
     paranoid: bool = True
     check_timeout_s: float = 1800.0
     scoring_timeout_s: float = 5400.0
