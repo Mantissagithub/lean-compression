@@ -64,3 +64,20 @@ def whole_file_probe(text: str) -> str:
         text, "\nset_option Elab.async false\n" + _HEARTBEAT_MARK.format("START")
     )
     return marked + "\n" + _HEARTBEAT_MARK.format("END") + _PUBLIC_PROBE
+
+
+def free_pieces(text: str, frozen: list[str]) -> list[str] | None:
+    """the text around the frozen pieces, which must all appear in order; None if one doesn't."""
+    pieces, at = [], 0
+    for piece in frozen:
+        found = text.find(piece, at)
+        if found < 0:
+            return None
+        pieces.append(text[at:found])
+        at = found + len(piece)
+    return [*pieces, text[at:]]
+
+
+def free_length(text: str, frozen: list[str]) -> int | None:
+    pieces = free_pieces(text, frozen)
+    return None if pieces is None else sum(normalized_length(p) for p in pieces)

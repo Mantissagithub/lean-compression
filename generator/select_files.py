@@ -24,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from lean_compression.lean_text import normalized_length  # noqa: E402
+from lean_compression.lean_text import free_length, normalized_length  # noqa: E402
 
 # the theorem-level helpers live in select.py (loaded by path: `select` is a stdlib module name)
 _spec = importlib.util.spec_from_file_location("theorem_select", ROOT / "generator" / "select.py")
@@ -111,11 +111,11 @@ def cut(text: str) -> dict | None:
     if len(public) < MIN_THEOREMS:
         return None
     frozen = [p.strip() for kind, p in pieces if kind == "frozen" and p.strip()]
-    free = [p for kind, p in pieces if kind == "free"]
     return {
         "public_theorems": public,
         "frozen": frozen,
-        "free_length": sum(normalized_length(p) for p in free),
+        # measured the way grading measures a submission: the text around the frozen pieces
+        "free_length": free_length(text, frozen),
         "file_length": normalized_length(text),
     }
 
