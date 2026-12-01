@@ -30,6 +30,12 @@ Pass `--taskset.paranoid false` in training runs. Comparator then checks proofs 
 only, instead of with Lean's kernel, nanoda, lean4lean, con-leche and con-ron. Keep the default
 (`true`) for evals, where one wrong accept costs more than the time.
 
+> **What `--paranoid` means.** A kernel is the small program that has the last word on whether a
+> proof is correct. Lean has its own, and nanoda, lean4lean, con-leche and con-ron are four more,
+> written independently. With `--paranoid`, a proof passes only if all five accept it, so a bug in
+> one kernel can't let a wrong proof through. Without it, Lean's kernel decides alone, which is
+> what every Lean user relies on day to day.
+
 | one grade | Lean's kernel only | `--paranoid` |
 |---|---|---|
 | one theorem (`IsOpen.isFilledIn_closedBall_sdiff_thickening`) | 92 s | 176 s |
